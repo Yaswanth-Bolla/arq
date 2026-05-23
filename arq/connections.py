@@ -126,6 +126,7 @@ class ArqRedis(BaseRedis):
         _defer_by: Union[None, int, float, timedelta] = None,
         _expires: Union[None, int, float, timedelta] = None,
         _job_try: Optional[int] = None,
+        _priority: Optional[int]=None,
         **kwargs: Any,
     ) -> Optional[Job]:
         """
@@ -160,12 +161,14 @@ class ArqRedis(BaseRedis):
                 return None
 
             enqueue_time_ms = timestamp_ms()
+            if _priority is None or _priority < 0:
+                raise RuntimeError("priority should be a non-negative integer")
             if _defer_until is not None:
                 score = to_unix_ms(_defer_until)
             elif defer_by_ms:
-                score = enqueue_time_ms + defer_by_ms
+                score = enqueue_time_ms + defer_by_ms-(_priority*1000)
             else:
-                score = enqueue_time_ms
+                score = enqueue_time_ms-(_priority*1000)
 
             expires_ms = expires_ms or score - enqueue_time_ms + self.expires_extra_ms
 
